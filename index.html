@@ -239,7 +239,7 @@ main { padding: 20px var(--gutter) 48px; }
 .sheet-head { padding: 14px var(--gutter) 12px; border-bottom: 1px solid var(--line); background: var(--surface); display: grid; gap: 10px; }
 .sheet-title { display: flex; align-items: center; gap: 8px; }
 .sheet-title input { font-family: var(--font-display); font-stretch: 112%; font-size: 21px; font-weight: 700; height: 40px; flex: 1; }
-.sheet-body { flex: 1; overflow-y: auto; padding: 16px var(--gutter) 40px; display: grid; gap: 18px; align-content: start; }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px var(--gutter) 40px; display: grid; grid-auto-rows: max-content; gap: 18px; align-content: start; }
 
 .stepper { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px; }
 .step {
@@ -254,14 +254,29 @@ main { padding: 20px var(--gutter) 48px; }
 .stepper.editing .step { outline: 1px dashed var(--muted); outline-offset: -3px; }
 .stepper-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; }
 
-.figures { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
-.figures > div { background: var(--surface); padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.figures { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.figures > div { background: var(--surface); padding: 10px 12px; display: grid; gap: 2px; min-width: 0; align-content: start; }
 .figures .v { font-family: var(--font-figure); font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .figures .v.good { color: var(--good); }
 .figures .v.warn { color: var(--warn); }
-@media (max-width: 620px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figures > div:last-child { grid-column: span 2; } }
+.figures .v.bad { color: var(--bad); }
+.budget { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; font-size: 12px; color: var(--muted); padding-top: 6px; border-top: 1px dashed var(--line); }
+.budget b { font-weight: 500; color: var(--ink); }
+.budget .left { color: var(--good); font-weight: 500; }
+.budget.low .left { color: var(--warn); }
+.budget.over .left { color: var(--bad); }
+.budget .burn { flex: 1 0 100%; height: 3px; border-radius: 2px; background: var(--surface-2); overflow: hidden; margin-top: 3px; }
+.budget .burn i { display: block; height: 100%; background: var(--muted); }
+.budget.low .burn i { background: var(--warn); }
+.budget.over .burn i { background: var(--bad); }
+@media (max-width: 620px) { .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); } .figures > div:nth-child(odd):last-child { grid-column: span 2; } }
 
-.subtabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+.subtabs {
+  display: flex; gap: 16px; border-bottom: 1px solid var(--line); overflow-x: auto;
+  position: sticky; top: 0; z-index: 3; background: var(--bg);
+  margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter) 0;
+}
+.subtabs.stuck { box-shadow: 0 6px 12px -10px rgba(0, 0, 0, .35); }
 .subtabs button { border: 0; background: none; padding: 8px 0; font-weight: 650; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .subtabs button[aria-current="true"] { color: var(--ink); border-color: var(--ink); }
 .subtabs .count { font-family: var(--font-figure); font-size: 11px; font-weight: 400; margin-left: 4px; }
@@ -394,20 +409,19 @@ const SUPABASE_URL = "https://llfvnwoaysmqvpeguapw.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxsZnZud29heXNtcXZwZWd1YXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0MTI1NTUsImV4cCI6MjEwNjk4ODU1NX0.sXhXloIcQalxws_glj1YUMNp1ZcoenOuUYU3L9uEzFc";
 
 const STAGES = [
-  { key: "brief",      label: "Brief" },
-  { key: "pitch",      label: "Pitch" },
-  { key: "approved",   label: "Approved" },
+  { key: "brief",      label: "New project" },
+  { key: "ideas",      label: "Creative / ideas" },
+  { key: "feedback",   label: "Needs feedback" },
   { key: "production", label: "Production" },
-  { key: "review",     label: "Review" },
-  { key: "delivered",  label: "Delivered" },
+  { key: "approval",   label: "Needs approval" },
   { key: "invoiced",   label: "Invoiced" },
   { key: "paid",       label: "Paid" },
 ];
 const STAGE_IDX = Object.fromEntries(STAGES.map((s, i) => [s.key, i]));
 const PRESETS = [
   { name: "Full job", skip: [] },
-  { name: "Pitch only", skip: ["production", "review", "delivered"] },
-  { name: "Straight to production", skip: ["pitch", "approved"] },
+  { name: "Ideas only", skip: ["production", "approval"] },
+  { name: "Straight to production", skip: ["ideas", "feedback"] },
 ];
 const TASK_STATUS = ["todo", "doing", "waiting", "done"];
 const TASK_LABEL = { todo: "To do", doing: "Doing", waiting: "Waiting on client", done: "Done" };
@@ -561,6 +575,14 @@ function valueOf(p) {
   if (p.billing_mode === "fixed_plus") return num(p.fixed_fee) + Math.max(0, h.billable - num(p.included_hours)) * r;
   return h.billable * r;
 }
+// Fixed-fee jobs: how much of the fee the logged hours have used up, at the project's (or client's) hourly rate.
+function budgetOf(p, h = hoursOf(p.id)) {
+  if (!["fixed", "fixed_plus"].includes(p.billing_mode) || !(num(p.fixed_fee) > 0)) return null;
+  const total = num(p.fixed_fee), rate = rateOf(p);
+  if (!rate) return { total, rate: 0, used: null, left: null };
+  const used = h.total * rate;
+  return { total, rate, used, left: total - used, pct: used / total };
+}
 function moneyOf(p) {
   const pays = S.payments.filter((y) => y.project_id === p.id);
   const sum = (st) => pays.filter((y) => y.status === st).reduce((a, y) => a + num(y.amount), 0);
@@ -574,6 +596,7 @@ function moneyOf(p) {
     outstanding: Math.max(0, value - received),
     hours: h.total, billable: h.billable,
     effective: h.total > 0 ? Math.max(value, received) / h.total : null,
+    budget: budgetOf(p, h),
   };
 }
 const isLate = (d) => d && d < today();
@@ -714,11 +737,22 @@ function card(p) {
       <i class="rec" style="width:${(m.received / base) * 100}%"></i><i class="inv" style="width:${(m.invoiced / base) * 100}%"></i>
     </div>
     <div class="card-meta">
-      <span class="fig">${eur(m.received)} <span class="muted">/ ${eur(m.value)}</span></span>
+      <span class="fig" title="Received / project value">${eur(m.received)} <span class="muted">/ ${eur(m.value)}</span></span>
       <span class="fig">${hrs(m.hours)}${tasks.length ? ` · ${done}/${tasks.length}` : ""}</span>
     </div>
+    ${m.budget ? budgetLine(m.budget) : ""}
     ${nxt ? `<button class="advance" data-act="advance" data-id="${p.id}" title="Move to ${STAGES[STAGE_IDX[nxt]].label}" aria-label="Move to ${STAGES[STAGE_IDX[nxt]].label}">→</button>` : ""}
   </article>`;
+}
+
+function budgetLine(b) {
+  if (b.left == null) return `<div class="budget"><span>Budget <b class="fig">${eur(b.total)}</b></span><span class="muted">Add an hourly rate to track it</span></div>`;
+  const over = b.left < 0;
+  return `<div class="budget ${over ? "over" : b.pct > 0.8 ? "low" : ""}" title="${eur(b.used)} of time used at ${eur(b.rate)}/h">
+    <span>Budget <b class="fig">${eur(b.total)}</b></span>
+    <span class="fig left">${over ? eur(-b.left) + " over" : eur(b.left) + " left"}</span>
+    <i class="burn"><i style="width:${Math.min(100, b.pct * 100)}%"></i></i>
+  </div>`;
 }
 
 function emptyState() {
@@ -754,7 +788,11 @@ function renderSheet() {
   const scroll = body ? body.scrollTop : 0;
   sheetEl.innerHTML = sheetHtml;
   const nb = sheetEl.querySelector(".sheet-body");
-  if (nb) nb.scrollTop = scroll;
+  if (nb) {
+    nb.scrollTop = scroll;
+    const bar = nb.querySelector(".subtabs");
+    if (bar) { const mark = () => bar.classList.toggle("stuck", bar.offsetTop - nb.scrollTop <= 1 && nb.scrollTop > 0); nb.addEventListener("scroll", mark, { passive: true }); mark(); }
+  }
   for (const [id, v] of Object.entries(typed)) {
     const x = document.getElementById(id);
     if (x) { if (x.type === "checkbox") { x.checked = v; x.closest(".op")?.classList.toggle("off", !v); } else x.value = v; }
@@ -774,7 +812,7 @@ function sheet(p) {
     return `<button class="step ${cls}" data-act="${S.editSteps ? "toggle-skip" : "set-stage"}" data-stage="${s.key}" ${i === cur ? 'aria-current="step"' : ""}><small>${pad(i + 1)}</small><b>${s.label}</b></button>`;
   }).join("");
   const sub = (k, l, n) => `<button data-act="sub" data-v="${k}" ${S.sub === k ? 'aria-current="true"' : ""}>${l}${n != null ? `<span class="count">${n}</span>` : ""}</button>`;
-  const rateNote = p.billing_mode === "fixed" ? `Fixed fee` : `${eur(rateOf(p))}/h`;
+  const rateNote = p.billing_mode === "fixed" ? eur(p.fixed_fee) : `${eur(rateOf(p))}/h`;
   return `<div class="scrim" data-act="close-sheet"></div>
   <aside class="sheet" role="dialog" aria-label="${esc(p.name)}" data-project="${p.id}">
     <div class="sheet-head">
@@ -802,12 +840,15 @@ function sheet(p) {
       </div>
     </div>
     <div class="sheet-body">
-      <div class="figures">
+      <div class="figures" style="--n:${m.budget ? 6 : 5}">
         <div><span class="label">Value</span><span class="v">${eur(m.value)}</span></div>
         <div><span class="label">Received</span><span class="v good">${eur(m.received)}</span></div>
         <div><span class="label">Invoiced</span><span class="v ${m.invoiced ? "warn" : ""}">${eur(m.invoiced)}</span></div>
         <div><span class="label">Hours</span><span class="v">${hrs(m.hours)}</span>${m.hours !== m.billable ? `<span class="muted" style="font-size:11.5px">${hrs(m.billable)} billable</span>` : ""}</div>
         <div><span class="label">Effective rate</span><span class="v">${m.effective == null ? "–" : eur(m.effective) + "/h"}</span></div>
+        ${m.budget ? `<div><span class="label">Budget left</span>${m.budget.left == null
+          ? `<span class="v">–</span><span class="muted" style="font-size:11.5px">Set an hourly rate in Details</span>`
+          : `<span class="v ${m.budget.left < 0 ? "bad" : m.budget.pct > 0.8 ? "warn" : "good"}">${m.budget.left < 0 ? "−" + eur(-m.budget.left) : eur(m.budget.left)}</span><span class="muted" style="font-size:11.5px">${eur(m.budget.used)} used of ${eur(m.budget.total)}</span>`}</div>` : ""}
       </div>
       <nav class="subtabs">${sub("tasks", "Tasks", tasks.length)}${sub("time", "Time", time.length)}${sub("payments", "Payments", pays.length)}${sub("details", "Details")}</nav>
       ${S.sub === "time" ? timeTab(p, time, tasks) : S.sub === "payments" ? paymentsTab(p, pays, m) : S.sub === "details" ? detailsTab(p) : tasksTab(p, tasks)}
@@ -906,7 +947,7 @@ function fieldInput(id, table, f, v, refs) {
     return `<select class="input" id="${id}">${opts(Object.entries(m))}</select>`;
   }
   if (f === "tags") return `<input class="input" id="${id}" value="${esc((val || []).map((t) => "#" + t).join(" "))}">`;
-  if (f === "skipped_stages") return `<input class="input" id="${id}" value="${esc((val || []).join(", "))}" placeholder="e.g. production, review">`;
+  if (f === "skipped_stages") return `<input class="input" id="${id}" value="${esc((val || []).join(", "))}" placeholder="e.g. production, approval">`;
   if (["description", "notes", "note"].includes(f)) return `<textarea class="input" id="${id}" rows="3">${esc(val)}</textarea>`;
   if (f.endsWith("_date")) return `<input class="input" type="date" id="${id}" value="${esc(val)}">`;
   if (f === "color") return `<input type="color" id="${id}" value="${esc(val || "#6b7280")}" style="width:44px;height:34px;padding:0;border:0;background:none">`;
@@ -1605,8 +1646,8 @@ async function loadExamples() {
   const c1 = await save("clients", { name: "Harbour Coffee Co.", color: "#C2412D", default_rate: 45, example: true, notes: "Example client" }, { quiet: true });
   const c2 = await save("clients", { name: "Pine Coast Hotels", color: "#2F7D6D", default_rate: 50, example: true, notes: "Example client" }, { quiet: true });
   const p1 = await save("projects", { name: "Winter menu photography", client_id: c1.id, stage: "production", billing_mode: "fixed", fixed_fee: 1800, tags: ["content", "photo"], due_date: addDays(t, 9), start_date: addDays(t, -12), example: true }, { quiet: true });
-  const p2 = await save("projects", { name: "Website refresh", client_id: c2.id, stage: "review", billing_mode: "fixed_plus", fixed_fee: 2400, included_hours: 40, tags: ["web", "design"], due_date: addDays(t, 3), start_date: addDays(t, -30), example: true }, { quiet: true });
-  const p3 = await save("projects", { name: "Autumn campaign ideas", client_id: c2.id, stage: "pitch", billing_mode: "hourly", skipped_stages: ["production", "review", "delivered"], tags: ["creative", "pitch"], start_date: addDays(t, -4), example: true }, { quiet: true });
+  const p2 = await save("projects", { name: "Website refresh", client_id: c2.id, stage: "approval", billing_mode: "fixed_plus", fixed_fee: 2400, included_hours: 40, tags: ["web", "design"], due_date: addDays(t, 3), start_date: addDays(t, -30), example: true }, { quiet: true });
+  const p3 = await save("projects", { name: "Autumn campaign ideas", client_id: c2.id, stage: "ideas", billing_mode: "hourly", skipped_stages: ["production", "approval"], tags: ["creative", "pitch"], start_date: addDays(t, -4), example: true }, { quiet: true });
   const p4 = await save("projects", { name: "Seasonal social posts", client_id: c1.id, stage: "invoiced", billing_mode: "hourly", tags: ["content"], start_date: addDays(t, -40), example: true }, { quiet: true });
   const tasks = [
     [p1, "Shot list", "done", ["planning"]], [p1, "Shoot day", "done", ["photo"]], [p1, "Retouching", "doing", ["photo"]], [p1, "Deliver final files", "todo", []],
