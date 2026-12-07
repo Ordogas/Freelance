@@ -291,6 +291,10 @@ main { padding: 20px var(--gutter) 48px; }
 .row-item:last-child { border-bottom: 0; }
 .row-item .grow { flex: 1; min-width: 0; }
 .row-item .side { font-size: 12px; color: var(--muted); white-space: nowrap; }
+td.note-cell { white-space: normal; width: 100%; min-width: 180px; padding-block: 4px; }
+textarea.input.note-edit { display: block; width: 100%; min-height: 30px; height: auto; padding: 5px 8px; resize: none; field-sizing: content; line-height: 1.35; font-size: 13px; text-align: left; }
+.note-edit::placeholder { color: var(--muted); opacity: 0; }
+tr:hover .note-edit::placeholder, .note-edit:focus::placeholder { opacity: .7; }
 .row-item.done .input { text-decoration: line-through; color: var(--muted); }
 .list-empty { padding: 18px 12px; color: var(--muted); font-size: 13px; }
 .suggest { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--surface-2); font-size: 13px; border-bottom: 1px solid var(--line); }
@@ -1031,7 +1035,7 @@ function timeTab(p, time, tasks) {
       <td>${fmtDate(e.date, { weekday: "short", day: "numeric", month: "short" })}</td>
       <td class="n">${hrs(e.hours)}</td>
       <td>${t ? esc(t.name) : `<span class="muted">–</span>`}</td>
-      <td style="white-space:normal;min-width:140px">${esc(e.note || "")}</td>
+      <td class="note-cell"><textarea class="input bare note-edit" id="e-note-${e.id}" rows="1" data-efield="note" data-id="${e.id}" placeholder="Add a note" aria-label="Note for ${fmtDate(e.date)}">${esc(e.note || "")}</textarea></td>
       <td><label class="check"><input type="checkbox" data-act="toggle-billable" data-id="${e.id}" ${e.billable ? "checked" : ""}> Billable</label></td>
       <td><button class="icon-btn" data-act="del-time" data-id="${e.id}" aria-label="Delete entry">×</button></td>
     </tr>`;
@@ -1477,6 +1481,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { if ($("#modal-wrap")) closeModal(); else if (S.review) { S.review = false; renderSheet(); } else if (S.open) { S.open = null; renderSheet(); } }
   if (e.key === "Enter" && e.target.matches("[data-card]")) { S.open = e.target.dataset.card; renderSheet(); }
   if (e.key === "Enter" && e.target.matches("input[data-ts], input[data-tfield], input[data-yfield], input[data-cfield]")) e.target.blur();
+  if (e.key === "Enter" && !e.shiftKey && e.target.matches("textarea[data-efield]")) { e.preventDefault(); e.target.blur(); }
 });
 
 document.addEventListener("change", async (e) => {
@@ -1486,6 +1491,14 @@ document.addEventListener("change", async (e) => {
     if (el.dataset.filter) {
       S.filter[el.dataset.filter] = el.type === "checkbox" ? el.checked : el.value;
       store.set("filter", S.filter); render(); return;
+    }
+    if (el.dataset.efield === "note") {
+      const v = el.value.trim();
+      const cur = S.time_entries.find((x) => x.id === el.dataset.id);
+      if (cur && (cur.note || "") === v) return;
+      await save("time_entries", { id: el.dataset.id, note: v || null }, { quiet: true });
+      toast("Note saved");
+      return;
     }
     if (el.dataset.tfield) {
       const v = el.dataset.tfield === "tags" ? parseTags(el.value) : el.value.trim();
