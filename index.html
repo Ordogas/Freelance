@@ -682,7 +682,7 @@ function loginView() {
 function filteredProjects() {
   const f = S.filter, q = f.q.trim().toLowerCase();
   return S.projects.filter((p) => {
-    if (!f.closed && ["finished", "archived", "cancelled"].includes(p.status)) return false;
+    if (!f.closed && p.status === "archived") return false;
     if (f.client && p.client_id !== f.client) return false;
     if (f.tag && !(p.tags || []).includes(f.tag) && !S.tasks.some((t) => t.project_id === p.id && (t.tags || []).includes(f.tag))) return false;
     if (q) {
@@ -716,7 +716,7 @@ function boardView() {
         <input class="input search" id="f-q" type="search" placeholder="Search projects" value="${esc(S.filter.q)}" data-filter="q">
         <select class="input" id="f-client" data-filter="client"><option value="">All clients</option>${S.clients.map((c) => `<option value="${c.id}" ${S.filter.client === c.id ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select>
         <select class="input" id="f-tag" data-filter="tag"><option value="">All tags</option>${tags.map((t) => `<option value="${esc(t)}" ${S.filter.tag === t ? "selected" : ""}>#${esc(t)}</option>`).join("")}</select>
-        <label class="check"><input type="checkbox" id="f-closed" data-filter="closed" ${S.filter.closed ? "checked" : ""}> Show finished</label>
+        <label class="check"><input type="checkbox" id="f-closed" data-filter="closed" ${S.filter.closed ? "checked" : ""}> Show archived</label>
       </div>
     </div>
     <div class="rail-wrap"><div class="rail">${cols}</div></div>
@@ -730,7 +730,7 @@ function card(p) {
   const base = Math.max(m.value, m.scheduled, 1);
   const late = isLate(p.due_date) && p.stage !== "paid";
   const nxt = nextStage(p);
-  return `<article class="card ${p.status === "on_hold" || p.status === "finished" ? "hold" : ""}" draggable="true" data-card="${p.id}" style="${cv(c?.color)}" tabindex="0" aria-label="${esc(p.name)}">
+  return `<article class="card ${p.status === "on_hold" || p.status === "archived" ? "hold" : ""}" draggable="true" data-card="${p.id}" style="${cv(c?.color)}" tabindex="0" aria-label="${esc(p.name)}">
     <div class="card-top">
       ${c ? `<span class="chip" style="${cv(c.color)}">${esc(c.name)}</span>` : `<span class="chip">No client</span>`}
       ${p.due_date ? `<span class="due ${late ? "late" : ""}">${late ? "Late · " : "Due "}${fmtDate(p.due_date)}</span>` : ""}
@@ -839,7 +839,7 @@ function sheet(p) {
         <span style="display:flex;gap:6px">
           ${!S.editSteps && nextStage(p, -1) ? `<button class="btn sm ghost" data-act="advance" data-dir="-1" data-id="${p.id}">← Back</button>` : ""}
           ${!S.editSteps && nextStage(p) ? `<button class="btn sm" data-act="advance" data-id="${p.id}">Move to ${STAGES[STAGE_IDX[nextStage(p)]].label} →</button>` : ""}
-          ${!S.editSteps && !nextStage(p) && p.status === "active" ? `<button class="btn sm primary" data-act="finish" data-id="${p.id}">Mark finished ✓</button>` : ""}
+          ${!S.editSteps && p.status === "active" ? `<button class="btn sm ${nextStage(p) ? "ghost" : "primary"}" data-act="finish" data-id="${p.id}">Mark finished ✓</button>` : ""}
           ${!S.editSteps && p.status === "finished" ? `<button class="btn sm ghost" data-act="reopen" data-id="${p.id}">Reopen</button>` : ""}
           <button class="btn sm ghost" data-act="edit-steps">${S.editSteps ? "Done" : "Edit stages"}</button>
         </span>
@@ -1189,7 +1189,7 @@ function moneyView() {
   const overdue = inv.filter((p) => isLate(p.due_date));
   const expd = S.payments.filter((p) => p.status === "expected");
   const sum = (a) => a.reduce((s, p) => s + num(p.amount), 0);
-  const unscheduled = S.projects.filter((p) => p.status === "active").reduce((s, p) => s + moneyOf(p).unscheduled, 0);
+  const unscheduled = S.projects.filter((p) => p.status === "active" || p.status === "finished").reduce((s, p) => s + moneyOf(p).unscheduled, 0);
 
   // last 12 months received
   const months = [];
