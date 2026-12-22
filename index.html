@@ -1676,9 +1676,19 @@ document.addEventListener("submit", async (e) => {
         discount_label: orNull((fd.get("discount_label") || "").trim()), hide_from_client: fd.get("hide_from_client") === "on",
       };
       if (!rec.discount_type) { rec.discount_value = null; rec.discount_label = null; }
+      // Moving to another client: an hourly job that used the old client's default rate keeps that rate,
+      // so its logged hours don't suddenly change value.
+      const before = projectOf(S.open);
+      let keptRate = null;
+      if (before && rec.client_id !== before.client_id && rec.rate == null && ["hourly", "fixed_plus"].includes(rec.billing_mode)) {
+        const oldRate = rateOf(before), newDefault = S.clients.find((c) => c.id === rec.client_id)?.default_rate;
+        if (oldRate > 0 && num(newDefault) !== oldRate) { rec.rate = oldRate; keptRate = oldRate; }
+      }
       if (rec.discount_type === "percent" && rec.discount_value > 100) { toast("A percentage discount can't be more than 100%", "bad"); return; }
       for (const k of ["rate", "fixed_fee", "included_hours", "discount_value"]) if (rec[k] != null && !Number.isFinite(rec[k])) { toast("Rates, fees and hours should be plain numbers, like 45 or 1200", "bad"); return; }
-      await save("projects", rec); toast("Details saved"); return;
+      await save("projects", rec);
+      toast(keptRate ? `Moved. This project keeps its ${eur(keptRate)}/h rate, so its hours keep their value. Change the rate in Details if needed.` : "Details saved");
+      return;
     }
     if (f.id === "nc-form") {
       const rate = numOrNull(fd.get("default_rate"));
