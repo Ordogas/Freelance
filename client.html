@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Project overview</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* A client's read-only statement: one summary strip, then one sheet per project
+   (where it stands, what it costs, what's been paid). Figures in mono so euros line up. */
+:root {
+  --bg: #F2F3F0;
+  --surface: #FFFFFF;
+  --surface-2: #E9ECE6;
+  --ink: #171A18;
+  --muted: #5F6762;
+  --line: #D8DCD5;
+  --accent: #2C43C9;
+  --good: #1D7F47;
+  --warn: #9A6410;
+  --bad: #B83A25;
+  --c: #6b7280; /* client colour, set from data */
+
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-figure: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r: 6px;
+  --gutter: clamp(16px, 4vw, 32px);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111312; --surface: #191C1A; --surface-2: #222623; --ink: #E8EBE7; --muted: #9AA19C;
+    --line: #2D322E; --accent: #8E9CFF; --good: #52C383; --warn: #E2AA4F; --bad: #F0816B;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111312; --surface: #191C1A; --surface-2: #222623; --ink: #E8EBE7; --muted: #9AA19C;
+  --line: #2D322E; --accent: #8E9CFF; --good: #52C383; --warn: #E2AA4F; --bad: #F0816B;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+.fig { font-family: var(--font-figure); font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+h1, h2 { font-family: var(--font-display); margin: 0; text-wrap: balance; line-height: 1.12; }
+.label { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.muted { color: var(--muted); }
+
+.wrap { max-width: 860px; margin: 0 auto; padding-inline: var(--gutter); padding-block: 40px 64px; display: grid; gap: 28px; }
+
+header.top { display: grid; gap: 10px; }
+.from { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.from::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
+header.top h1 { font-size: clamp(30px, 6vw, 46px); font-weight: 800; font-stretch: 122%; letter-spacing: -.02em; }
+header.top p { margin: 0; color: var(--muted); }
+
+.summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.summary > div { background: var(--surface); padding: 14px 16px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.summary .v { font-family: var(--font-figure); font-size: 22px; font-weight: 500; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summary .left .v { color: var(--accent); }
+.summary .paid .v { color: var(--good); }
+@media (max-width: 640px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.group-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.group-title h2 { font-size: 15px; font-stretch: 110%; }
+.list { display: grid; gap: 14px; }
+
+.project { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 20px; display: grid; gap: 16px; min-width: 0; }
+.p-head { display: flex; justify-content: space-between; gap: 8px 16px; align-items: flex-start; flex-wrap: wrap; }
+.p-head h3 { margin: 0; font-family: var(--font-display); font-stretch: 108%; font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.p-dates { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); white-space: nowrap; }
+.pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.pill.progress { color: var(--accent); }
+.pill.done { color: var(--good); }
+.pill.hold { color: var(--warn); }
+.pill.cancelled { color: var(--muted); }
+
+.steps { display: flex; gap: 3px; }
+.steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--surface-2); }
+.steps i.past { background: color-mix(in srgb, var(--accent) 45%, var(--surface-2)); }
+.steps i.now { background: var(--accent); }
+.steps-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; gap: 8px; }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 680px) { .cols { grid-template-columns: 1fr; } }
+
+.bill { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bill td { padding: 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.bill td.n { text-align: right; font-family: var(--font-figure); font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+.bill .sub { display: block; font-size: 12px; color: var(--muted); }
+.bill tr.discount td { color: var(--good); }
+.bill tr.total td { font-weight: 700; border-bottom: 2px solid var(--ink); }
+.bill tr.paid td { color: var(--muted); }
+.bill tr.left td { font-weight: 700; border-bottom: 0; padding-top: 10px; }
+.bill tr.left td.n { color: var(--accent); font-size: 17px; }
+.bill tr.left.zero td.n { color: var(--good); }
+
+.pays h4, .hours h4 { margin: 0 0 6px; }
+.pay { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.pay:last-child { border-bottom: 0; }
+.pay .amt { font-family: var(--font-figure); font-variant-numeric: tabular-nums; text-align: right; }
+.pay .st { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.pay .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.pay.received .dot { background: var(--good); }
+.pay.invoiced .dot { background: var(--warn); }
+.pay.overdue .dot { background: var(--bad); }
+.pay.overdue .st b { color: var(--bad); }
+.none { font-size: 13px; color: var(--muted); }
+.side { display: grid; gap: 18px; align-content: start; min-width: 0; }
+.hours .big { font-family: var(--font-figure); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+details.finished > summary { cursor: pointer; list-style: none; }
+details.finished > summary::-webkit-details-marker { display: none; }
+details.finished > summary .toggle { font-size: 13px; color: var(--accent); font-weight: 600; }
+details.finished[open] > summary .toggle .show { display: none; }
+details.finished:not([open]) > summary .toggle .hide { display: none; }
+details.finished > .list { margin-top: 14px; }
+
+.state { max-width: 460px; margin: 12vh auto; padding-inline: var(--gutter); display: grid; gap: 10px; }
+.state h1 { font-size: 26px; font-stretch: 115%; }
+.state p { margin: 0; color: var(--muted); }
+footer { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div id="app"><div class="state"><p class="muted">Loading your project overview…</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+/* ===================== config ===================== */
+const STUDIO_NAME = "Mise en Place Studio";
+const SUPABASE_URL = "https://llfvnwoaysmqvpeguapw.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxsZnZud29heXNtcXZwZWd1YXB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE0MTI1NTUsImV4cCI6MjEwNjk4ODU1NX0.sXhXloIcQalxws_glj1YUMNp1ZcoenOuUYU3L9uEzFc";
+
+const STAGES = [
+  { key: "brief", label: "New project" },
+  { key: "ideas", label: "Creative / ideas" },
+  { key: "feedback", label: "Waiting for your feedback" },
+  { key: "production", label: "Production" },
+  { key: "approval", label: "Waiting for your approval" },
+  { key: "invoiced", label: "Done" },
+  { key: "paid", label: "Paid" },
+];
+
+/* ===================== helpers ===================== */
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const eurFmt = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const eur = (v) => eurFmt.format(Math.round(num(v) * 100) / 100);
+const hrs = (v) => { const n = Math.round(num(v) * 100) / 100; return (Number.isInteger(n) ? n : n.toFixed(2).replace(/0$/, "")) + "h"; };
+const pad = (n) => String(n).padStart(2, "0");
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const parseDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDate = (s) => s ? parseDate(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+
+/* the same sums the studio's tracker uses */
+function figures(p) {
+  const rate = num(p.rate), billable = num(p.billable_hours);
+  const lines = [];
+  let gross = 0;
+  if (p.billing_mode === "fixed") {
+    gross = num(p.fixed_fee);
+    lines.push({ label: "Fixed fee", amount: gross });
+  } else if (p.billing_mode === "fixed_plus") {
+    const inc = num(p.included_hours), extra = Math.max(0, billable - inc);
+    lines.push({ label: "Fixed fee", sub: inc ? `Includes ${hrs(inc)} of work` : "", amount: num(p.fixed_fee) });
+    if (extra > 0) lines.push({ label: "Extra hours", sub: `${hrs(extra)} × ${eur(rate)}/h`, amount: extra * rate });
+    gross = num(p.fixed_fee) + extra * rate;
+  } else {
+    gross = billable * rate;
+    lines.push({ label: "Work", sub: `${hrs(billable)} × ${eur(rate)}/h`, amount: gross });
+  }
+  let discount = 0;
+  const dv = num(p.discount_value);
+  if (dv > 0 && p.discount_type) discount = p.discount_type === "percent" ? Math.round(gross * Math.min(dv, 100)) / 100 : Math.min(dv, gross);
+  const total = gross - discount;
+  const sum = (st) => p.payments.filter((y) => y.status === st).reduce((a, y) => a + num(y.amount), 0);
+  const paid = sum("received"), invoiced = sum("invoiced");
+  return { lines, gross, discount, total, paid, invoiced, left: Math.max(0, total - paid) };
+}
+
+function statusPill(p) {
+  if (p.status === "finished") return `<span class="pill done">Finished</span>`;
+  if (p.status === "cancelled") return `<span class="pill cancelled">Cancelled</span>`;
+  if (p.status === "on_hold") return `<span class="pill hold">On hold</span>`;
+  const st = STAGES.find((s) => s.key === p.stage);
+  return `<span class="pill ${p.stage === "paid" || p.stage === "invoiced" ? "done" : "progress"}">${esc(st ? st.label : "In progress")}</span>`;
+}
+
+function stepsBar(p) {
+  const steps = STAGES.filter((s) => !(p.skipped_stages || []).includes(s.key));
+  const cur = steps.findIndex((s) => s.key === p.stage);
+  if (cur < 0) return "";
+  return `<div><div class="steps" aria-label="Step ${cur + 1} of ${steps.length}: ${esc(steps[cur].label)}">
+      ${steps.map((s, i) => `<i class="${i < cur ? "past" : i === cur ? "now" : ""}" title="${esc(s.label)}"></i>`).join("")}</div>
+    <div class="steps-label"><span>Step ${cur + 1} of ${steps.length}</span><span>${esc(steps[cur].label)}</span></div></div>`;
+}
+
+function payRow(y) {
+  const t = todayIso();
+  const overdue = y.status === "invoiced" && y.due_date && y.due_date < t;
+  const cls = overdue ? "overdue" : y.status;
+  const label = y.label || (y.status === "received" ? "Payment" : y.status === "invoiced" ? "Invoice" : "Planned payment");
+  let st;
+  if (y.status === "received") st = `<span class="dot"></span><b>Paid</b>${y.paid_date ? " " + fmtDate(y.paid_date) : ""}`;
+  else if (y.status === "invoiced") st = `<span class="dot"></span><b>${overdue ? "Overdue" : "Invoiced"}</b>${y.due_date ? ` · due ${fmtDate(y.due_date)}` : ""}`;
+  else st = `<span class="dot"></span><b>Planned</b>${y.due_date ? ` · ${fmtDate(y.due_date)}` : ""}`;
+  if (y.invoice_no) st += ` · invoice ${esc(y.invoice_no)}`;
+  return `<div class="pay ${cls}"><span>${esc(label)}</span><span class="amt">${eur(y.amount)}</span><span class="st">${st}</span></div>`;
+}
+
+function projectCard(p) {
+  const f = figures(p);
+  const dates = [p.start_date ? `Started ${fmtDate(p.start_date)}` : "", p.due_date && p.status !== "finished" ? `Due ${fmtDate(p.due_date)}` : ""].filter(Boolean).join(" · ");
+  const hours = num(p.hours), billable = num(p.billable_hours);
+  const discountName = (p.discount_label || "Discount") + (p.discount_type === "percent" ? ` (${+num(p.discount_value)}%)` : "");
+  const live = p.billing_mode !== "fixed" && (p.status === "active" || p.status === "on_hold") && !["invoiced", "paid"].includes(p.stage);
+  return `<article class="project">
+    <div class="p-head"><div><h3>${esc(p.name)}</h3>${dates ? `<div class="p-dates">${dates}</div>` : ""}</div>${statusPill(p)}</div>
+    ${p.status === "cancelled" ? "" : stepsBar(p)}
+    <div class="cols">
+      <table class="bill"><tbody>
+        ${f.lines.map((l) => `<tr><td>${esc(l.label)}${l.sub ? `<span class="sub">${esc(l.sub)}</span>` : ""}</td><td class="n">${eur(l.amount)}</td></tr>`).join("")}
+        ${f.discount ? `<tr class="discount"><td>${esc(discountName)}</td><td class="n">−${eur(f.discount)}</td></tr>` : ""}
+        <tr class="total"><td>Total${live ? `<span class="sub">So far, based on hours logged</span>` : ""}</td><td class="n">${eur(f.total)}</td></tr>
+        <tr class="paid"><td>Paid</td><td class="n">${f.paid ? "−" + eur(f.paid) : eur(0)}</td></tr>
+        <tr class="left ${f.left < 0.005 ? "zero" : ""}"><td>${f.left < 0.005 ? "Fully paid" : "Left to pay"}</td><td class="n">${eur(f.left)}</td></tr>
+      </tbody></table>
+      <div class="side">
+        <div class="hours"><h4 class="label">Hours spent</h4><div class="big">${hrs(hours)}</div>
+          ${hours - billable > 0.004 ? `<div class="none">${hrs(hours - billable)} of these not charged</div>` : ""}</div>
+        <div class="pays"><h4 class="label">Payments</h4>${p.payments.length ? p.payments.map(payRow).join("") : `<div class="none">No payments set up yet.</div>`}</div>
+      </div>
+    </div>
+  </article>`;
+}
+
+function render(data) {
+  document.documentElement.style.setProperty("--c", data.client.color || "#6b7280");
+  document.title = `${data.client.name} · Project overview`;
+  const ps = data.projects.map((p) => ({ ...p, payments: p.payments || [] }));
+  const current = ps.filter((p) => p.status !== "finished" && p.status !== "cancelled");
+  const done = ps.filter((p) => p.status === "finished" || p.status === "cancelled");
+  const all = ps.filter((p) => p.status !== "cancelled").map(figures);
+  const total = all.reduce((a, f) => a + f.total, 0), paid = all.reduce((a, f) => a + f.paid, 0);
+  const left = all.reduce((a, f) => a + f.left, 0), hours = ps.reduce((a, p) => a + num(p.hours), 0);
+  const updated = new Date(data.generated_at).toLocaleString("en-GB", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("#app").innerHTML = `<div class="wrap">
+    <header class="top">
+      <div class="from">Project overview from ${esc(STUDIO_NAME)}</div>
+      <h1>${esc(data.client.name)}</h1>
+      <p>Where each project stands, the hours spent and what's been paid. Updated ${esc(updated)}.</p>
+    </header>
+    ${ps.length ? `<section class="summary" aria-label="Summary">
+      <div><span class="label">Total</span><span class="v">${eur(total)}</span><span class="muted" style="font-size:12px">${ps.length} project${ps.length === 1 ? "" : "s"}</span></div>
+      <div class="paid"><span class="label">Paid</span><span class="v">${eur(paid)}</span></div>
+      <div class="left"><span class="label">Left to pay</span><span class="v">${eur(left)}</span></div>
+      <div><span class="label">Hours spent</span><span class="v">${hrs(hours)}</span></div>
+    </section>` : ""}
+    ${current.length ? `<section class="list" aria-label="Current projects">
+      <div class="group-title"><h2>Current projects</h2><span class="muted fig" style="font-size:13px">${current.length}</span></div>
+      ${current.map(projectCard).join("")}</section>` : ""}
+    ${done.length ? `<details class="finished" ${current.length ? "" : "open"}>
+      <summary class="group-title"><h2>Finished projects <span class="muted fig" style="font-weight:400;font-size:13px">${done.length}</span></h2>
+        <span class="toggle"><span class="show">Show</span><span class="hide">Hide</span></span></summary>
+      <div class="list">${done.map(projectCard).join("")}</div></details>` : ""}
+    ${!ps.length ? `<p class="muted">No projects to show yet.</p>` : ""}
+    <footer>This page is private to ${esc(data.client.name)}. Amounts are in euros. If something looks wrong, reply to your latest email from ${esc(STUDIO_NAME)}.</footer>
+  </div>`;
+}
+
+function message(title, text) {
+  $("#app").innerHTML = `<div class="state"><h1>${esc(title)}</h1><p>${esc(text)}</p></div>`;
+}
+
+(async () => {
+  const token = new URLSearchParams(location.search).get("c") || location.hash.slice(1);
+  if (!token) { message("This link is incomplete", `Open the full link you received from ${STUDIO_NAME}.`); return; }
+  try {
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const { data, error } = await sb.rpc("client_portal", { token });
+    if (error) throw error;
+    if (!data) { message("This link isn't active", `It may have been replaced with a new one. Ask ${STUDIO_NAME} for the current link.`); return; }
+    render(data);
+  } catch (e) {
+    console.error(e);
+    message("Couldn't load the overview", "Check your connection and refresh the page. If it keeps happening, let us know.");
+  }
+})();
+</script>
+</body>
+</html>

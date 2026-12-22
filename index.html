@@ -357,6 +357,12 @@ tfoot td { font-weight: 600; background: var(--surface-2); border-bottom: 0; }
 .swatches button { width: 22px; height: 22px; border-radius: 5px; border: 0; background: var(--c); cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
 .swatches button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
 .swatches input[type="color"] { width: 26px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+.portal { display: grid; gap: 8px; padding: 10px 12px; border-radius: var(--r); background: var(--surface-2); }
+.portal .check { flex-wrap: wrap; }
+.portal.on { background: color-mix(in srgb, var(--good) 9%, var(--surface)); }
+.portal-link { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.portal-link .input { flex: 1 1 200px; height: 30px; font-size: 12px; }
+a.btn { text-decoration: none; color: inherit; }
 .client-stats { display: flex; gap: 16px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
 .client-stats b { font-family: var(--font-figure); font-weight: 500; color: var(--ink); }
 
@@ -573,16 +579,26 @@ function hoursOf(pid) {
   for (const e of S.time_entries) if (e.project_id === pid) { total += num(e.hours); if (e.billable) billable += num(e.hours); }
   return { total, billable };
 }
-function valueOf(p) {
+function grossOf(p) {
   const h = hoursOf(p.id), r = rateOf(p);
   if (p.billing_mode === "fixed") return num(p.fixed_fee);
   if (p.billing_mode === "fixed_plus") return num(p.fixed_fee) + Math.max(0, h.billable - num(p.included_hours)) * r;
   return h.billable * r;
 }
+// Discount in euros: a percentage of the project's value, or a fixed amount (never more than the value).
+function discountOf(p, gross) {
+  const v = num(p.discount_value);
+  if (!(v > 0) || !p.discount_type) return 0;
+  if (p.discount_type === "percent") return Math.round(gross * Math.min(v, 100)) / 100;
+  return Math.min(v, gross);
+}
+const discountName = (p) => (p.discount_label ? p.discount_label + " " : "Discount ") + (p.discount_type === "percent" ? `(${+num(p.discount_value)}%)` : "");
+function valueOf(p) { const g = grossOf(p); return g - discountOf(p, g); }
 // Fixed-fee jobs: how much of the fee the logged hours have used up, at the project's (or client's) hourly rate.
 function budgetOf(p, h = hoursOf(p.id)) {
   if (!["fixed", "fixed_plus"].includes(p.billing_mode) || !(num(p.fixed_fee) > 0)) return null;
-  const total = num(p.fixed_fee), rate = rateOf(p);
+  const total = num(p.fixed_fee) - discountOf(p, num(p.fixed_fee)), rate = rateOf(p);
+  if (!(total > 0)) return null;
   if (!rate) return { total, rate: 0, used: null, left: null };
   const used = h.total * rate;
   return { total, rate, used, left: total - used, pct: used / total };
@@ -590,12 +606,12 @@ function budgetOf(p, h = hoursOf(p.id)) {
 function moneyOf(p) {
   const pays = S.payments.filter((y) => y.project_id === p.id);
   const sum = (st) => pays.filter((y) => y.status === st).reduce((a, y) => a + num(y.amount), 0);
-  const value = valueOf(p);
+  const gross = grossOf(p), discount = discountOf(p, gross), value = gross - discount;
   const received = sum("received"), invoiced = sum("invoiced"), expected = sum("expected");
   const scheduled = received + invoiced + expected;
   const h = hoursOf(p.id);
   return {
-    value, received, invoiced, expected, scheduled,
+    gross, discount, value, received, invoiced, expected, scheduled,
     unscheduled: Math.max(0, value - scheduled),
     outstanding: Math.max(0, value - received),
     hours: h.total, billable: h.billable,
@@ -847,7 +863,7 @@ function sheet(p) {
     </div>
     <div class="sheet-body">
       <div class="figures" style="--n:${m.budget ? 6 : 5}">
-        <div><span class="label">Value</span><span class="v">${eur(m.value)}</span></div>
+        <div><span class="label">Value</span><span class="v">${eur(m.value)}</span>${m.discount ? `<span class="muted" style="font-size:11.5px">after ${eur(m.discount)} discount</span>` : ""}</div>
         <div><span class="label">Received</span><span class="v good">${eur(m.received)}</span></div>
         <div><span class="label">Invoiced</span><span class="v ${m.invoiced ? "warn" : ""}">${eur(m.invoiced)}</span></div>
         <div><span class="label">Hours</span><span class="v">${hrs(m.hours)}</span>${m.hours !== m.billable ? `<span class="muted" style="font-size:11.5px">${hrs(m.billable)} billable</span>` : ""}</div>
@@ -876,14 +892,23 @@ function reviewSheet() {
   </aside>`;
 }
 
+const sgOps = (s) => Array.isArray(s.ops) ? s.ops : Array.isArray(s.ops?.ops) ? s.ops.ops : [];
 function sgRefs(s) {
   const refs = {};
-  (s.ops || []).forEach((o) => { if (o.action === "insert" && o.ref) refs[o.ref] = { table: o.table, label: o.values?.name || o.values?.label || TABLE_LABEL[o.table] }; });
+  sgOps(s).forEach((o) => { if (o.action === "insert" && o.ref) refs[o.ref] = { table: o.table, label: o.values?.name || o.values?.label || TABLE_LABEL[o.table] }; });
   return refs;
 }
 
 function sgCard(s) {
-  const ops = Array.isArray(s.ops) ? s.ops : [];
+  try { return sgCardInner(s); }
+  catch (err) {
+    console.error("Suggestion couldn't be shown", s, err);
+    return `<article class="sg"><h3>${esc(s.title || "Suggestion")}</h3><p class="sg-reason">This suggestion couldn't be shown. Dismiss it and add the change yourself if it's needed.</p>
+      <div class="sg-foot"><button class="btn ghost" data-act="sg-dismiss" data-id="${s.id}">Dismiss</button></div></article>`;
+  }
+}
+function sgCardInner(s) {
+  const ops = sgOps(s);
   const refs = sgRefs(s);
   const who = s.email_mailbox === "sent" ? `You → ${esc(s.email_to || "")}` : esc(s.email_from || "");
   const when = s.email_date ? new Date(s.email_date).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
@@ -898,10 +923,10 @@ function sgCard(s) {
       <div class="meta"><b>${who}</b><span>${esc(s.email_subject || "")}</span>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">Open in Gmail ↗</a>` : ""}</div>
       ${s.email_excerpt ? `<blockquote>${esc(s.email_excerpt)}</blockquote>` : ""}
     </div>
-    ${ops.map((o, i) => opEditor(s, o, i, refs)).join("")}
+    ${ops.length ? ops.map((o, i) => opEditor(s, o, i, refs)).join("") : `<p class="sg-reason">No changes were attached to this one. Add it yourself if it's needed, then dismiss it.</p>`}
     <div class="sg-foot">
       <button class="btn ghost" data-act="sg-dismiss" data-id="${s.id}">Dismiss</button>
-      <button class="btn primary" data-act="sg-accept" data-id="${s.id}">Accept</button>
+      ${ops.length ? `<button class="btn primary" data-act="sg-accept" data-id="${s.id}">Accept</button>` : ""}
     </div>
   </article>`;
 }
@@ -971,7 +996,7 @@ function readField(f, raw) {
 
 async function acceptSuggestion(s) {
   const refs = {};
-  const ops = Array.isArray(s.ops) ? s.ops : [];
+  const ops = sgOps(s);
   for (let i = 0; i < ops.length; i++) {
     const o = ops[i], pre = `sg-${s.id}-${i}`;
     const inc = document.getElementById(pre + "-inc");
@@ -1108,8 +1133,17 @@ function detailsTab(p) {
       <label class="field"><span>Start date</span><input class="input" type="date" name="start_date" id="d-start" value="${p.start_date || ""}"></label>
       <label class="field"><span>Due date</span><input class="input" type="date" name="due_date" id="d-due" value="${p.due_date || ""}"></label>
     </div>
+    <div class="grid3">
+      <label class="field"><span>Discount</span><select class="input" name="discount_type" id="d-disc-type">
+        <option value="">No discount</option>
+        <option value="percent" ${p.discount_type === "percent" ? "selected" : ""}>Percent %</option>
+        <option value="amount" ${p.discount_type === "amount" ? "selected" : ""}>Amount €</option></select></label>
+      <label class="field"><span>Discount value</span><input class="input" name="discount_value" id="d-disc-val" inputmode="decimal" value="${p.discount_value ?? ""}" placeholder="10"></label>
+      <label class="field"><span>Discount name (client sees it)</span><input class="input" name="discount_label" id="d-disc-label" value="${esc(p.discount_label || "")}" placeholder="Returning client discount"></label>
+    </div>
     <label class="field"><span>Tags</span><input class="input" name="tags" id="d-tags" value="${esc((p.tags || []).map((t) => "#" + t).join(" "))}" placeholder="#design #web #content"></label>
     <label class="field"><span>Brief and notes</span><textarea class="input" name="description" id="d-desc" rows="5">${esc(p.description || "")}</textarea></label>
+    <label class="check"><input type="checkbox" name="hide_from_client" id="d-hide" ${p.hide_from_client ? "checked" : ""}> Hide this project from the client's page</label>
     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
       <button type="button" class="btn danger" data-act="del-project" data-id="${p.id}">Delete project</button>
       <button class="btn primary" type="submit">Save details</button>
@@ -1261,6 +1295,26 @@ function barChart(data, current) {
 }
 
 /* ----- clients ----- */
+const portalUrl = (c) => new URL("client.html?c=" + encodeURIComponent(c.portal_token), location.href).href;
+function newPortalToken() {
+  const b = new Uint8Array(24); crypto.getRandomValues(b);
+  return btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function portalBlock(c) {
+  const on = c.portal_enabled && c.portal_token;
+  const shown = S.projects.filter((p) => p.client_id === c.id && p.status !== "archived" && !p.hide_from_client).length;
+  return `<div class="portal ${on ? "on" : ""}">
+    <label class="check"><input type="checkbox" data-portal="${c.id}" id="c-portal-${c.id}" ${on ? "checked" : ""}> <b>Client page</b>
+      ${on ? `<span class="muted">· shows ${shown} project${shown === 1 ? "" : "s"}</span>` : ""}</label>
+    ${on ? "" : `<span class="muted" style="font-size:12px">Turn on to get a private link where this client sees their projects, hours and payments.</span>`}
+    ${on ? `<div class="portal-link">
+      <input class="input fig" id="c-plink-${c.id}" readonly value="${esc(portalUrl(c))}" aria-label="Client page link">
+      <button class="btn sm" data-act="portal-copy" data-id="${c.id}">Copy link</button>
+      <a class="btn sm ghost" href="${esc(portalUrl(c))}" target="_blank" rel="noopener">Open ↗</a>
+      <button class="btn sm ghost danger" data-act="portal-renew" data-id="${c.id}" title="Make a new link. The old one stops working.">New link</button>
+    </div>` : ""}
+  </div>`;
+}
 function clientsView() {
   const cards = S.clients.map((c) => {
     const ps = S.projects.filter((p) => p.client_id === c.id);
@@ -1282,6 +1336,7 @@ function clientsView() {
         <label class="field"><span>Email</span><input class="input" id="c-email-${c.id}" type="email" value="${esc(c.email || "")}" placeholder="contact@client.com" data-cfield="email" data-id="${c.id}"></label>
       </div>
       <label class="field"><span>Notes</span><input class="input" id="c-notes-${c.id}" value="${esc(c.notes || "")}" placeholder="Billing details, VAT code, contacts" data-cfield="notes" data-id="${c.id}"></label>
+      ${portalBlock(c)}
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <div class="client-stats"><span><b>${active}</b> active</span><span><b>${ps.length}</b> total</span><span><b>${hrs(hours)}</b></span><span><b>${eur(received)}</b> received</span></div>
         <button class="btn sm ghost danger" data-act="del-client" data-id="${c.id}">Delete</button>
@@ -1451,6 +1506,16 @@ const actions = {
     if (!el.classList.contains("confirm")) { el.classList.add("confirm"); el.textContent = "Confirm delete"; return; }
     await remove("clients", el.dataset.id); toast("Client deleted. Their projects are kept.");
   },
+  async "portal-copy"(el) {
+    const inp = document.getElementById("c-plink-" + el.dataset.id);
+    try { await navigator.clipboard.writeText(inp.value); toast("Link copied. Send it to your client."); }
+    catch { inp.select(); toast("Press Ctrl+C / ⌘C to copy the selected link"); }
+  },
+  async "portal-renew"(el) {
+    if (!el.classList.contains("confirm")) { el.classList.add("confirm"); el.textContent = "Old link stops working. Confirm"; return; }
+    await save("clients", { id: el.dataset.id, portal_token: newPortalToken(), portal_enabled: true });
+    toast("New link made. The old one no longer works.");
+  },
   async "client-color"(el) { await save("clients", { id: el.dataset.id, color: el.dataset.color }); },
   week(el) { const d = +el.dataset.d; S.week = d === 0 ? mondayOf(today()) : addDays(S.week, d); render(); },
   "money-filter"(el) { S.moneyFilter = el.dataset.v; render(); },
@@ -1517,6 +1582,14 @@ document.addEventListener("change", async (e) => {
       rec[f] = v;
       if (f === "status" && v === "received") { const y = S.payments.find((x) => x.id === el.dataset.id); if (!y.paid_date) rec.paid_date = today(); }
       return await save("payments", rec);
+    }
+    if (el.dataset.portal) {
+      const c = S.clients.find((x) => x.id === el.dataset.portal);
+      const rec = { id: c.id, portal_enabled: el.checked };
+      if (el.checked && !c.portal_token) rec.portal_token = newPortalToken();
+      await save("clients", rec);
+      toast(el.checked ? "Client page is on. Copy the link to share it." : "Client page is off. The link no longer works.");
+      return;
     }
     if (el.dataset.cfield) {
       const f = el.dataset.cfield; let v = el.value.trim();
@@ -1599,8 +1672,12 @@ document.addEventListener("submit", async (e) => {
         id: S.open, client_id: orNull(fd.get("client_id")), status: fd.get("status"), billing_mode: fd.get("billing_mode"),
         rate: numOrNull(fd.get("rate")), fixed_fee: numOrNull(fd.get("fixed_fee")), included_hours: numOrNull(fd.get("included_hours")),
         start_date: orNull(fd.get("start_date")), due_date: orNull(fd.get("due_date")), tags: parseTags(fd.get("tags")), description: orNull(fd.get("description")),
+        discount_type: orNull(fd.get("discount_type")), discount_value: numOrNull(fd.get("discount_value")),
+        discount_label: orNull((fd.get("discount_label") || "").trim()), hide_from_client: fd.get("hide_from_client") === "on",
       };
-      for (const k of ["rate", "fixed_fee", "included_hours"]) if (rec[k] != null && !Number.isFinite(rec[k])) { toast("Rates, fees and hours should be plain numbers, like 45 or 1200", "bad"); return; }
+      if (!rec.discount_type) { rec.discount_value = null; rec.discount_label = null; }
+      if (rec.discount_type === "percent" && rec.discount_value > 100) { toast("A percentage discount can't be more than 100%", "bad"); return; }
+      for (const k of ["rate", "fixed_fee", "included_hours", "discount_value"]) if (rec[k] != null && !Number.isFinite(rec[k])) { toast("Rates, fees and hours should be plain numbers, like 45 or 1200", "bad"); return; }
       await save("projects", rec); toast("Details saved"); return;
     }
     if (f.id === "nc-form") {
