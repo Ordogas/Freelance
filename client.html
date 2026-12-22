@@ -116,12 +116,6 @@ header.top p { margin: 0; color: var(--muted); }
 .side { display: grid; gap: 18px; align-content: start; min-width: 0; }
 .hours .big { font-family: var(--font-figure); font-size: 20px; font-variant-numeric: tabular-nums; }
 
-details.finished > summary { cursor: pointer; list-style: none; }
-details.finished > summary::-webkit-details-marker { display: none; }
-details.finished > summary .toggle { font-size: 13px; color: var(--accent); font-weight: 600; }
-details.finished[open] > summary .toggle .show { display: none; }
-details.finished:not([open]) > summary .toggle .hide { display: none; }
-details.finished > .list { margin-top: 14px; }
 
 .state { max-width: 460px; margin: 12vh auto; padding-inline: var(--gutter); display: grid; gap: 10px; }
 .state h1 { font-size: 26px; font-stretch: 115%; }
@@ -271,10 +265,9 @@ function render(data) {
     ${current.length ? `<section class="list" aria-label="Current projects">
       <div class="group-title"><h2>Current projects</h2><span class="muted fig" style="font-size:13px">${current.length}</span></div>
       ${current.map(projectCard).join("")}</section>` : ""}
-    ${done.length ? `<details class="finished" ${current.length ? "" : "open"}>
-      <summary class="group-title"><h2>Finished and paid <span class="muted fig" style="font-weight:400;font-size:13px">${done.length}</span></h2>
-        <span class="toggle"><span class="show">Show</span><span class="hide">Hide</span></span></summary>
-      <div class="list">${done.map(projectCard).join("")}</div></details>` : ""}
+    ${done.length ? `<section class="list" aria-label="Finished and paid">
+      <div class="group-title"><h2>Finished and paid</h2><span class="muted fig" style="font-size:13px">${done.length}</span></div>
+      ${done.map(projectCard).join("")}</section>` : ""}
     ${!ps.length ? `<p class="muted">No projects to show yet.</p>` : ""}
     <footer>This page is private to ${esc(data.client.name)}. Amounts are in euros. If something looks wrong, reply to your latest email from ${esc(STUDIO_NAME)}.</footer>
   </div>`;
