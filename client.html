@@ -248,8 +248,10 @@ function render(data) {
   document.documentElement.style.setProperty("--c", data.client.color || "#6b7280");
   document.title = `${data.client.name} · Project overview`;
   const ps = data.projects.map((p) => ({ ...p, payments: p.payments || [] }));
-  const current = ps.filter((p) => p.status !== "finished" && p.status !== "cancelled");
-  const done = ps.filter((p) => p.status === "finished" || p.status === "cancelled");
+  // Finished projects stay with the current ones until they're fully paid.
+  const settled = (p) => p.status === "cancelled" || (p.status === "finished" && figures(p).left < 0.005);
+  const current = ps.filter((p) => !settled(p));
+  const done = ps.filter(settled);
   const all = ps.filter((p) => p.status !== "cancelled").map(figures);
   const total = all.reduce((a, f) => a + f.total, 0), paid = all.reduce((a, f) => a + f.paid, 0);
   const left = all.reduce((a, f) => a + f.left, 0), hours = ps.reduce((a, p) => a + num(p.hours), 0);
@@ -270,7 +272,7 @@ function render(data) {
       <div class="group-title"><h2>Current projects</h2><span class="muted fig" style="font-size:13px">${current.length}</span></div>
       ${current.map(projectCard).join("")}</section>` : ""}
     ${done.length ? `<details class="finished" ${current.length ? "" : "open"}>
-      <summary class="group-title"><h2>Finished projects <span class="muted fig" style="font-weight:400;font-size:13px">${done.length}</span></h2>
+      <summary class="group-title"><h2>Finished and paid <span class="muted fig" style="font-weight:400;font-size:13px">${done.length}</span></h2>
         <span class="toggle"><span class="show">Show</span><span class="hide">Hide</span></span></summary>
       <div class="list">${done.map(projectCard).join("")}</div></details>` : ""}
     ${!ps.length ? `<p class="muted">No projects to show yet.</p>` : ""}
